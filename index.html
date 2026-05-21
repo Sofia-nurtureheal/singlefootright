@@ -1,0 +1,2357 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Single Foot Balance Coach — Right</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box
+    }
+
+    :root {
+      --bg: #030d18;
+      --panel: rgba(3, 15, 28, 0.92);
+      --border: rgba(0, 200, 255, 0.18);
+      --green: #00ff88;
+      --orange: #ff8c00;
+      --red: #ff3333;
+      --cyan: #00e5ff;
+      --neutral-blue: #3a86ff;
+      --dim: rgba(120, 200, 180, 0.6);
+      --font: 'Courier New', monospace
+    }
+
+    body {
+      background: var(--bg);
+      font-family: var(--font);
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      color: #b0f0d0
+    }
+
+    #canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%
+    }
+
+    #scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0, 0, 0, 0.04) 3px, rgba(0, 0, 0, 0.04) 6px)
+    }
+
+    #ui {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none
+    }
+
+    #header {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 20px 14px;
+      background: linear-gradient(180deg, rgba(3, 13, 24, 0.95) 0%, transparent 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px
+    }
+
+    .app-title {
+      font-size: 13px;
+      letter-spacing: 6px;
+      color: var(--cyan);
+      text-shadow: 0 0 16px rgba(0, 229, 255, 0.5);
+      text-transform: uppercase
+    }
+
+    #steps-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center
+    }
+
+    .step-bubble {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(0, 200, 255, 0.2);
+      background: rgba(0, 20, 40, 0.7);
+      font-size: 13px;
+      transition: all 0.4s;
+      position: relative
+    }
+
+    .step-bubble.done {
+      background: rgba(0, 255, 136, 0.15);
+      border-color: var(--green);
+      box-shadow: 0 0 12px rgba(0, 255, 136, 0.3)
+    }
+
+    .step-bubble.active {
+      background: rgba(0, 229, 255, 0.15);
+      border-color: var(--cyan);
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.4);
+      transform: scale(1.12)
+    }
+
+    .step-bubble.active::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      animation: pulse-ring 1.4s ease-out infinite
+    }
+
+    @keyframes pulse-ring {
+      0% {
+        transform: scale(1);
+        opacity: 0.8
+      }
+
+      100% {
+        transform: scale(1.5);
+        opacity: 0
+      }
+    }
+
+    .step-connector {
+      width: 22px;
+      height: 1px;
+      background: rgba(0, 200, 255, 0.15);
+      transition: background 0.4s
+    }
+
+    .step-connector.done {
+      background: rgba(0, 255, 136, 0.4)
+    }
+
+    #step-card {
+      position: absolute;
+      bottom: 90px;
+      right: 20px;
+      left: auto;
+      transform: none;
+      width: 340px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 20px 14px;
+      backdrop-filter: blur(14px);
+      text-align: center;
+      display: flex;
+      flex-direction: column
+    }
+
+    .step-num {
+      font-size: 10px;
+      letter-spacing: 4px;
+      color: var(--dim);
+      margin-bottom: 8px;
+      text-transform: uppercase
+    }
+
+    .step-icon {
+      font-size: 28px;
+      margin-bottom: 8px;
+      display: block
+    }
+
+    .step-title {
+      font-size: 18px;
+      font-weight: bold;
+      letter-spacing: 2.4px;
+      text-transform: uppercase;
+      color: var(--cyan);
+      text-shadow: 0 0 14px rgba(0, 229, 255, 0.5);
+      margin-bottom: 8px
+    }
+
+    .step-desc {
+      font-size: 12px;
+      letter-spacing: 1.2px;
+      color: var(--dim);
+      margin-bottom: 14px;
+      line-height: 1.7
+    }
+
+    .pose-mini {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      margin-bottom: 12px
+    }
+
+    .pose-mini svg {
+      width: 120px;
+      height: 150px;
+      overflow: visible
+    }
+
+    .mini-core {
+      stroke: #00e5ff;
+      fill: none
+    }
+
+    .mini-stand {
+      stroke: #00ff88;
+      fill: none;
+      filter: drop-shadow(0 0 8px rgba(0, 255, 136, 0.4))
+    }
+
+    .mini-lift {
+      stroke: #ffcf5a;
+      fill: none;
+      filter: drop-shadow(0 0 8px rgba(255, 207, 90, 0.35))
+    }
+
+    .mini-arm {
+      stroke: #00e5ff;
+      fill: none;
+      filter: drop-shadow(0 0 8px rgba(0, 229, 255, 0.28))
+    }
+
+    .mini-line {
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-linejoin: round
+    }
+
+    .mini-joint {
+      stroke: none
+    }
+
+    .mini-head {
+      stroke-width: 6
+    }
+
+    .mini-joint.mini-stand {
+      fill: #00ff88
+    }
+
+    .mini-joint.mini-lift {
+      fill: #ffcf5a
+    }
+
+    .mini-joint.mini-arm {
+      fill: #00e5ff
+    }
+
+    .mini-tag {
+      font-size: 9px;
+      letter-spacing: 1.6px;
+      color: var(--dim);
+      text-transform: uppercase;
+      text-align: center;
+      margin-top: 4px
+    }
+
+    .mini-tag strong {
+      color: var(--cyan)
+    }
+
+    .hold-bar-bg {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: auto
+    }
+
+    .hold-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: var(--cyan);
+      width: 0%;
+      transition: width 0.1s linear, background 0.3s;
+      box-shadow: 0 0 8px var(--cyan)
+    }
+
+    .hold-label {
+      font-size: 9px;
+      letter-spacing: 3px;
+      color: var(--dim);
+      margin-top: 6px;
+      text-transform: uppercase
+    }
+
+    #complete-card {
+      position: absolute;
+      bottom: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(560px, 90vw);
+      background: rgba(58, 134, 255, 0.08);
+      border: 1px solid rgba(58, 134, 255, 0.35);
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      backdrop-filter: blur(14px);
+      display: none
+    }
+
+    .complete-star {
+      font-size: 52px;
+      animation: star-spin 4s ease-in-out infinite
+    }
+
+    @keyframes star-spin {
+
+      0%,
+      100% {
+        transform: scale(1) rotate(-3deg)
+      }
+
+      50% {
+        transform: scale(1.1) rotate(3deg)
+      }
+    }
+
+    .complete-title {
+      font-size: 22px;
+      font-weight: bold;
+      letter-spacing: 5px;
+      color: var(--neutral-blue);
+      text-shadow: 0 0 24px rgba(58, 134, 255, 0.6);
+      margin: 8px 0 4px;
+      text-transform: uppercase
+    }
+
+    .complete-sub {
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: var(--dim)
+    }
+
+    #scores {
+      position: absolute;
+      top: 96px;
+      left: 14px;
+      width: 146px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      backdrop-filter: blur(12px)
+    }
+
+    .scores-title {
+      font-size: 9px;
+      letter-spacing: 4px;
+      color: var(--dim);
+      margin-bottom: 10px;
+      text-transform: uppercase
+    }
+
+    .sc-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px
+    }
+
+    .sc-name {
+      font-size: 10px;
+      color: var(--dim);
+      width: 38px;
+      flex-shrink: 0;
+      letter-spacing: 1px
+    }
+
+    .sc-bar {
+      flex: 1;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 2px;
+      overflow: hidden
+    }
+
+    .sc-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.3s, background 0.3s;
+      width: 0%
+    }
+
+    .sc-val {
+      font-size: 11px;
+      font-weight: bold;
+      width: 24px;
+      text-align: right;
+      flex-shrink: 0
+    }
+
+    #total-score {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(0, 200, 255, 0.1);
+      text-align: center
+    }
+
+    #total-num {
+      font-size: 46px;
+      font-weight: bold;
+      line-height: 1;
+      transition: color 0.3s, text-shadow 0.3s;
+      color: var(--cyan);
+      text-shadow: 0 0 24px var(--cyan)
+    }
+
+    #total-lbl {
+      font-size: 9px;
+      letter-spacing: 3px;
+      color: var(--dim);
+      text-transform: uppercase
+    }
+
+    #voice-bar {
+      position: absolute;
+      top: 96px;
+      right: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      backdrop-filter: blur(12px);
+      text-align: center;
+      min-width: 120px
+    }
+
+    .vb-label {
+      font-size: 9px;
+      letter-spacing: 3px;
+      color: var(--dim);
+      text-transform: uppercase;
+      margin-bottom: 8px
+    }
+
+    #voice-status {
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: var(--cyan);
+      text-shadow: 0 0 10px var(--cyan);
+      margin-bottom: 10px
+    }
+
+    #voice-waves {
+      display: flex;
+      gap: 4px;
+      justify-content: center;
+      align-items: flex-end;
+      height: 24px;
+      margin-bottom: 10px
+    }
+
+    .wave-bar {
+      width: 4px;
+      border-radius: 2px;
+      background: var(--cyan);
+      opacity: 0.3;
+      transition: opacity 0.3s
+    }
+
+    .wave-bar.active {
+      opacity: 1;
+      animation: wave 0.8s ease-in-out infinite
+    }
+
+    .wave-bar:nth-child(2) {
+      animation-delay: 0.1s
+    }
+
+    .wave-bar:nth-child(3) {
+      animation-delay: 0.2s
+    }
+
+    .wave-bar:nth-child(4) {
+      animation-delay: 0.3s
+    }
+
+    .wave-bar:nth-child(5) {
+      animation-delay: 0.15s
+    }
+
+    @keyframes wave {
+
+      0%,
+      100% {
+        height: 4px
+      }
+
+      50% {
+        height: 20px
+      }
+    }
+
+    #color-legend {
+      position: absolute;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      backdrop-filter: blur(12px);
+      display: flex;
+      gap: 14px;
+      align-items: center
+    }
+
+    .leg-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--dim);
+      text-transform: uppercase
+    }
+
+    .leg-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%
+    }
+
+    #controls {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      pointer-events: all
+    }
+
+    .ctrl-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--cyan);
+      padding: 8px 16px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-family: var(--font);
+      font-size: 10px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      transition: all 0.2s;
+      backdrop-filter: blur(10px)
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(0, 229, 255, 0.12);
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.2)
+    }
+
+    .ctrl-btn.muted {
+      color: rgba(0, 229, 255, 0.35);
+      border-color: rgba(0, 200, 255, 0.1)
+    }
+
+    #loading {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.6s
+    }
+
+    .load-title {
+      font-size: 24px;
+      letter-spacing: 6px;
+      color: var(--cyan);
+      text-shadow: 0 0 30px rgba(0, 229, 255, 0.5);
+      text-transform: uppercase
+    }
+
+    .load-sub {
+      font-size: 10px;
+      letter-spacing: 5px;
+      color: var(--dim);
+      text-transform: uppercase
+    }
+
+    .load-track {
+      width: 240px;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 1px;
+      overflow: hidden
+    }
+
+    .load-fill {
+      height: 100%;
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+      border-radius: 1px;
+      animation: loading-anim 3s ease-in-out forwards
+    }
+
+    @keyframes loading-anim {
+      0% {
+        width: 0%
+      }
+
+      40% {
+        width: 55%
+      }
+
+      80% {
+        width: 82%
+      }
+    }
+
+    .load-msg {
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: var(--dim);
+      animation: blink 1.4s ease-in-out infinite;
+      text-transform: uppercase
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: 0.3
+      }
+    }
+
+    #error-box {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 13, 24, 0.95);
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 24px;
+      text-align: center
+    }
+
+    .err-title {
+      font-size: 18px;
+      letter-spacing: 4px;
+      color: #ff4455;
+      text-transform: uppercase
+    }
+
+    .err-msg {
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      color: var(--dim);
+      max-width: 400px;
+      line-height: 1.8
+    }
+
+    .err-steps {
+      font-size: 11px;
+      color: var(--dim);
+      text-align: left;
+      line-height: 2;
+      max-width: 380px
+    }
+
+    #no-pose {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s
+    }
+
+    .np-text {
+      font-size: 11px;
+      letter-spacing: 4px;
+      color: rgba(120, 200, 180, 0.35);
+      text-transform: uppercase
+    }
+
+    /* Framing overlay */
+    #framing-overlay {
+      position: absolute;
+      bottom: 70px;
+      right: 20px;
+      width: min(360px, 34vw);
+      background: rgba(3, 15, 28, 0.92);
+      border: 1px solid rgba(0, 200, 255, 0.25);
+      border-radius: 16px;
+      padding: 18px 20px 14px;
+      backdrop-filter: blur(14px);
+      text-align: center
+    }
+
+    .fo-label {
+      font-size: 10px;
+      letter-spacing: 4px;
+      color: var(--dim);
+      margin-bottom: 6px;
+      text-transform: uppercase
+    }
+
+    .fo-icon {
+      font-size: 26px;
+      margin-bottom: 6px;
+      display: block
+    }
+
+    .fo-title {
+      font-size: 17px;
+      font-weight: bold;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--cyan);
+      text-shadow: 0 0 14px rgba(0, 229, 255, 0.5);
+      margin-bottom: 6px
+    }
+
+    .fo-desc {
+      font-size: 12px;
+      letter-spacing: 1.4px;
+      color: var(--dim);
+      line-height: 1.6
+    }
+
+    /* Sideways orientation hint */
+    #sideways-overlay {
+      position: absolute;
+      bottom: 70px;
+      right: 20px;
+      width: min(360px, 34vw);
+      background: rgba(3, 15, 28, 0.92);
+      border: 1px solid rgba(255, 207, 90, 0.3);
+      border-radius: 16px;
+      padding: 18px 20px 14px;
+      backdrop-filter: blur(14px);
+      text-align: center;
+      display: none
+    }
+
+    .so-label {
+      font-size: 10px;
+      letter-spacing: 4px;
+      color: rgba(255, 207, 90, 0.6);
+      margin-bottom: 6px;
+      text-transform: uppercase
+    }
+
+    .so-icon {
+      font-size: 26px;
+      margin-bottom: 6px;
+      display: block
+    }
+
+    .so-title {
+      font-size: 17px;
+      font-weight: bold;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #ffcf5a;
+      text-shadow: 0 0 14px rgba(255, 207, 90, 0.5);
+      margin-bottom: 6px
+    }
+
+    .so-desc {
+      font-size: 12px;
+      letter-spacing: 1.4px;
+      color: rgba(200, 180, 120, 0.7);
+      line-height: 1.6
+    }
+
+    /* Hands-on-hips overlay */
+    #hands-overlay {
+      position: absolute;
+      bottom: 70px;
+      right: 20px;
+      width: min(360px, 34vw);
+      background: rgba(3, 15, 28, 0.92);
+      border: 1px solid rgba(255, 207, 90, 0.5);
+      border-radius: 16px;
+      padding: 18px 20px 14px;
+      backdrop-filter: blur(14px);
+      text-align: center;
+      display: none
+    }
+
+    .ho-label {
+      font-size: 10px;
+      letter-spacing: 4px;
+      color: #ffcf5a;
+      margin-bottom: 6px;
+      text-transform: uppercase
+    }
+
+    .ho-icon {
+      font-size: 26px;
+      margin-bottom: 6px;
+      display: block
+    }
+
+    .ho-title {
+      font-size: 17px;
+      font-weight: bold;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #ffcf5a;
+      text-shadow: 0 0 14px rgba(255, 207, 90, 0.5);
+      margin-bottom: 6px
+    }
+
+    .ho-desc {
+      font-size: 12px;
+      letter-spacing: 1.4px;
+      color: rgba(200, 180, 120, 0.8);
+      line-height: 1.6
+    }
+
+    /* Debug panel */
+    #debug-panel {
+      position: absolute;
+      top: 150px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.7);
+      border: 1px solid rgba(255, 255, 0, 0.3);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 10px;
+      letter-spacing: 1px;
+      color: #ffff88;
+      pointer-events: none;
+      text-align: center;
+      display: none
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="loading">
+    <div class="load-title">⬡ Balance</div>
+    <div class="load-sub">AI Posture Coach</div>
+    <div class="load-track">
+      <div class="load-fill"></div>
+    </div>
+    <div class="load-msg" id="load-msg">Loading AI model...</div>
+  </div>
+
+  <div id="error-box">
+    <div class="err-title">⚠ Cannot Start</div>
+    <div class="err-msg" id="err-msg">Camera access was denied.</div>
+    <div class="err-steps">To fix:<br>1. Open in Chrome or Edge<br>2. Allow camera in address bar<br>3. Refresh</div>
+  </div>
+
+  <canvas id="canvas"></canvas>
+  <div id="scanlines"></div>
+
+  <div id="ui">
+    <div id="header">
+      <div class="app-title">⬡ YogaVision — Single Foot Balance (Right)</div>
+      <div id="steps-bar"></div>
+    </div>
+
+    <div id="color-legend">
+      <div class="leg-item">
+        <div class="leg-dot" style="background:#ff3333"></div>Needs Work
+      </div>
+      <div class="leg-item">
+        <div class="leg-dot" style="background:#ff8c00"></div>Almost
+      </div>
+      <div class="leg-item">
+        <div class="leg-dot" style="background:#00ff88"></div>Correct
+      </div>
+    </div>
+
+    <div id="scores">
+      <div class="scores-title">Scores</div>
+      <div class="sc-row"><span class="sc-name">LEG</span>
+        <div class="sc-bar">
+          <div class="sc-fill" id="sc-leg"></div>
+        </div><span class="sc-val" id="sv-leg">0</span>
+      </div>
+      <div class="sc-row"><span class="sc-name">KNEE</span>
+        <div class="sc-bar">
+          <div class="sc-fill" id="sc-knee"></div>
+        </div><span class="sc-val" id="sv-knee">0</span>
+      </div>
+      <div class="sc-row"><span class="sc-name">ARMS</span>
+        <div class="sc-bar">
+          <div class="sc-fill" id="sc-arms"></div>
+        </div><span class="sc-val" id="sv-arms">0</span>
+      </div>
+      <div class="sc-row"><span class="sc-name">TORSO</span>
+        <div class="sc-bar">
+          <div class="sc-fill" id="sc-torso"></div>
+        </div><span class="sc-val" id="sv-torso">0</span>
+      </div>
+      <div id="total-score">
+        <div id="total-num">--</div>
+        <div id="total-lbl">Total</div>
+      </div>
+    </div>
+
+    <div id="voice-bar">
+      <div class="vb-label">Voice Coach</div>
+      <div id="voice-status">READY</div>
+      <div id="voice-waves">
+        <div class="wave-bar" style="height:6px" id="w1"></div>
+        <div class="wave-bar" style="height:14px" id="w2"></div>
+        <div class="wave-bar" style="height:20px" id="w3"></div>
+        <div class="wave-bar" style="height:14px" id="w4"></div>
+        <div class="wave-bar" style="height:8px" id="w5"></div>
+      </div>
+    </div>
+
+    <div id="no-pose">
+      <div class="np-text">Step into frame</div>
+    </div>
+
+    <div id="debug-panel"></div>
+
+    <div id="framing-overlay">
+      <div class="fo-label">Getting Ready</div>
+      <span class="fo-icon">📷</span>
+      <div class="fo-title">Frame Check</div>
+      <div class="fo-desc" id="framing-desc">Step back so I can see your full body — head, hands, and both feet clearly.
+      </div>
+    </div>
+
+    <div id="sideways-overlay">
+      <div class="so-label">Orientation</div>
+      <span class="so-icon">↩️</span>
+      <div class="so-title">Turn Sideways</div>
+      <div class="so-desc" id="sideways-desc">You're facing the camera directly. Turn at a slight angle so your right standing leg and left knee are easy to see from the side.</div>
+    </div>
+
+    <div id="hands-overlay">
+      <div class="ho-label">Stability</div>
+      <span class="ho-icon">🖐️</span>
+      <div class="ho-title">Hands on Hips</div>
+      <div class="ho-desc">Place both hands firmly on your hips. Keep your feet hip‑width apart. I'll check your posture before we lift the leg.</div>
+    </div>
+
+    <div id="step-card">
+      <div class="step-num" id="card-num">Step 1 of 5</div>
+      <span class="step-icon" id="card-icon">🦵</span>
+      <div class="step-title" id="card-title">Right Leg Strong</div>
+      <div class="step-desc" id="card-desc">Stand tall on your right foot. Find your balance point.</div>
+      <div class="pose-mini" id="pose-mini-wrap">
+        <div>
+          <div id="pose-mini-figure"></div>
+          <div class="mini-tag" id="pose-mini-label"></div>
+        </div>
+      </div>
+      <div class="hold-bar-bg">
+        <div class="hold-bar-fill" id="hold-fill"></div>
+      </div>
+      <div class="hold-label" id="hold-label">Hold steady to advance</div>
+    </div>
+
+    <div id="complete-card">
+      <div class="complete-star">🦅</div>
+      <div class="complete-title">Balance Complete!</div>
+      <div class="complete-sub">Excellent — back to neutral blue</div>
+    </div>
+
+    <div id="controls">
+      <button class="ctrl-btn" id="btn-voice" onclick="toggleVoice()">🔊 Voice On</button>
+      <button class="ctrl-btn" onclick="repeatVoice()">↺ Repeat</button>
+      <button class="ctrl-btn" onclick="resetSteps()">⟳ Reset</button>
+      <button class="ctrl-btn" id="btn-ghost" onclick="toggleGhost()">◈ Ghost</button>
+      <button class="ctrl-btn" id="btn-focus" onclick="toggleFocus()">◉ Focus</button>
+      <button class="ctrl-btn" id="btn-debug" onclick="toggleDebug()">🔬 Debug</button>
+    </div>
+  </div>
+
+  <video id="video" style="display:none" playsinline autoplay muted></video>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+  <!-- no camera_utils.js needed – we use manual stream -->
+
+  <script>
+    /* ═══════════════════════════════════════════════
+       CONSTANTS & THRESHOLDS
+    ════════════════════════════════════════════════ */
+    const HOLD_DURATION_MS = 5000;
+    const PHASE_GATE_FRAMES = 18;
+    const HOLD_BREAK_GATE = 16;
+    const HOLD_FORM_GRACE_MS = 3200;
+    const EXIT_GATE_FRAMES = 12;
+
+    const COL_RED = '#ff3333';
+    const COL_AMBER = '#ff8c00';
+    const COL_GREEN = '#00ff88';
+    const COL_NEUTRAL_BLUE = '#3a86ff';
+    const COL_TORSO = '#00e5ff';
+
+    /* ═══════════════════════════════════════════════
+       LANDMARK INDICES
+    ════════════════════════════════════════════════ */
+    const LM = {
+      NOSE: 0, L_SH: 11, R_SH: 12, L_EL: 13, R_EL: 14, L_WR: 15, R_WR: 16,
+      L_HP: 23, R_HP: 24, L_KN: 25, R_KN: 26, L_AN: 27, R_AN: 28
+    };
+
+    /* ═══════════════════════════════════════════════
+       STEP DEFINITIONS
+    ════════════════════════════════════════════════ */
+    const STEPS = [
+      { icon: '🦵', title: 'Right Leg Strong', desc: 'Plant your right foot firmly. Stand tall and find your balance point.' },
+      { icon: '🏔', title: 'Lift Left Knee', desc: 'Shift weight to the right foot and raise your left knee to hip level.' },
+      { icon: '🦅', title: 'Arms Out Wide', desc: 'Open both arms out to the sides — let them steady your balance.' },
+      { icon: '⏱', title: 'Hold the Balance', desc: 'Stay still and breathe. Keep the shape light and lifted.' },
+      { icon: '🌿', title: 'Controlled Exit', desc: 'Lower the arms, then place your left foot down softly to finish.' },
+    ];
+
+    /* ═══════════════════════════════════════════════
+       MINI POSE SVG FRAMES (mirrored for right leg)
+    ════════════════════════════════════════════════ */
+    const MINI_FRAMES = [
+      {
+        svg: `<svg viewBox="0 0 120 150" aria-label="Stand on right leg">
+    <circle class="mini-core mini-head" cx="60" cy="18" r="11" stroke-width="5"></circle>
+    <path class="mini-core mini-line" d="M60 29 L60 72"></path>
+    <path class="mini-core mini-line" d="M60 44 L46 58"></path>
+    <path class="mini-core mini-line" d="M60 44 L74 58"></path>
+    <path class="mini-core mini-line" d="M60 72 L68 108 L68 140"></path>
+    <path class="mini-line mini-stand" d="M60 72 L52 108 L52 140"></path>
+    <circle class="mini-joint mini-stand" cx="52" cy="108" r="5"></circle>
+    <circle class="mini-joint mini-stand" cx="52" cy="140" r="5"></circle>
+  </svg>`,
+        label: '<strong>Right leg</strong> grounded, left foot down'
+      },
+      {
+        svg: `<svg viewBox="0 0 120 150" aria-label="Lift left knee">
+    <circle class="mini-core mini-head" cx="60" cy="18" r="11" stroke-width="5"></circle>
+    <path class="mini-core mini-line" d="M60 29 L60 72"></path>
+    <path class="mini-core mini-line" d="M60 44 L46 58"></path>
+    <path class="mini-core mini-line" d="M60 44 L74 58"></path>
+    <path class="mini-line mini-lift" d="M60 72 L72 72 L82 96"></path>
+    <path class="mini-line mini-stand" d="M60 72 L52 108 L52 140"></path>
+    <circle class="mini-joint mini-lift" cx="72" cy="72" r="5"></circle>
+    <circle class="mini-joint mini-lift" cx="82" cy="96" r="5"></circle>
+    <circle class="mini-joint mini-stand" cx="52" cy="108" r="5"></circle>
+    <circle class="mini-joint mini-stand" cx="52" cy="140" r="5"></circle>
+  </svg>`,
+        label: '<strong>Left knee</strong> up to hip height'
+      },
+      {
+        svg: `<svg viewBox="0 0 120 150" aria-label="Arms out balance">
+    <circle class="mini-core mini-head" cx="60" cy="18" r="11" stroke-width="5"></circle>
+    <path class="mini-core mini-line" d="M60 29 L60 72"></path>
+    <path class="mini-arm mini-line" d="M60 44 L22 56"></path>
+    <path class="mini-arm mini-line" d="M60 44 L98 56"></path>
+    <path class="mini-line mini-lift" d="M60 72 L72 72 L82 96"></path>
+    <path class="mini-line mini-stand" d="M60 72 L52 108 L52 140"></path>
+    <circle class="mini-joint mini-lift" cx="72" cy="72" r="5"></circle>
+    <circle class="mini-joint mini-lift" cx="82" cy="96" r="5"></circle>
+    <circle class="mini-joint mini-stand" cx="52" cy="108" r="5"></circle>
+    <circle class="mini-joint mini-stand" cx="52" cy="140" r="5"></circle>
+    <circle class="mini-joint mini-arm" cx="22" cy="56" r="5"></circle>
+    <circle class="mini-joint mini-arm" cx="98" cy="56" r="5"></circle>
+  </svg>`,
+        label: '<strong>Arms wide</strong> — full balance shape'
+      },
+      {
+        svg: `<svg viewBox="0 0 120 150" aria-label="Hold balance">
+    <circle class="mini-core mini-head" cx="60" cy="18" r="11" stroke-width="5"></circle>
+    <path class="mini-core mini-line" d="M60 29 L60 72"></path>
+    <path class="mini-arm mini-line" d="M60 44 L22 56"></path>
+    <path class="mini-arm mini-line" d="M60 44 L98 56"></path>
+    <path class="mini-line mini-lift" d="M60 72 L72 72 L82 96"></path>
+    <path class="mini-line mini-stand" d="M60 72 L52 108 L52 140"></path>
+    <circle class="mini-joint mini-lift" cx="72" cy="72" r="5"></circle>
+    <circle class="mini-joint mini-lift" cx="82" cy="96" r="5"></circle>
+    <circle class="mini-joint mini-stand" cx="52" cy="108" r="5"></circle>
+    <circle class="mini-joint mini-stand" cx="52" cy="140" r="5"></circle>
+    <circle class="mini-joint mini-arm" cx="22" cy="56" r="5"></circle>
+    <circle class="mini-joint mini-arm" cx="98" cy="56" r="5"></circle>
+  </svg>`,
+        label: '<strong>Hold steady</strong> — breathe and focus'
+      },
+      {
+        svg: `<svg viewBox="0 0 120 150" aria-label="Controlled exit">
+    <circle class="mini-core mini-head" cx="60" cy="18" r="11" stroke-width="5"></circle>
+    <path class="mini-core mini-line" d="M60 29 L60 72"></path>
+    <path class="mini-core mini-line" d="M60 48 L46 66"></path>
+    <path class="mini-core mini-line" d="M60 48 L74 66"></path>
+    <path class="mini-core mini-line" d="M60 72 L68 108 L68 140"></path>
+    <path class="mini-line mini-stand" d="M60 72 L52 108 L52 140"></path>
+    <circle class="mini-joint mini-stand" cx="52" cy="108" r="5"></circle>
+    <circle class="mini-joint mini-stand" cx="52" cy="140" r="5"></circle>
+  </svg>`,
+        label: '<strong>Lower arms</strong>, then left foot down'
+      },
+    ];
+
+    /* ═══════════════════════════════════════════════
+       GHOST SKELETON (mirrored: standing on right leg)
+    ════════════════════════════════════════════════ */
+    const G = {
+      nose: { x: .500, y: .075 },
+      lSh: { x: .610, y: .240 }, rSh: { x: .390, y: .240 },
+      lEl: { x: .745, y: .244 }, rEl: { x: .255, y: .244 },
+      lWr: { x: .845, y: .246 }, rWr: { x: .155, y: .246 },
+      lHp: { x: .578, y: .490 }, rHp: { x: .422, y: .490 },
+      lKn: { x: .562, y: .710 }, lAn: { x: .558, y: .950 },
+      rKn: { x: .424, y: .362 }, rAn: { x: .424, y: .280 },
+    };
+    const GBONES = [
+      ['nose', 'lSh'], ['nose', 'rSh'], ['lSh', 'rSh'],
+      ['lSh', 'lEl'], ['lEl', 'lWr'], ['rSh', 'rEl'], ['rEl', 'rWr'],
+      ['lSh', 'lHp'], ['rSh', 'rHp'], ['lHp', 'rHp'],
+      ['lHp', 'lKn'], ['lKn', 'lAn'],
+      ['rHp', 'rKn'], ['rKn', 'rAn'],
+    ];
+    const PBONES = [
+      [0, 11], [0, 12], [11, 12],
+      [11, 13], [13, 15], [12, 14], [14, 16],
+      [11, 23], [12, 24], [23, 24],
+      [23, 25], [25, 27], [24, 26], [26, 28]
+    ];
+
+    /* ═══════════════════════════════════════════════
+       VOICE CUE POOLS (full, including hands-on-hips)
+    ════════════════════════════════════════════════ */
+    const VOICE = {
+      greetings: [
+        "Hey, welcome. Let's work on your balance today.",
+        "Good to see you. We're going to do a single foot balance.",
+        "Alright, let's get you into balance mode.",
+        "Nice, you're here. We'll practice balancing on one leg today.",
+        "Welcome back. Ready to find your centre?",
+        "Hello there. Let's focus on stability and balance.",
+        "Great to have you. Let's get started with a balance hold."
+      ],
+      framingCues: [
+        "Step back a little so I can see your full body.",
+        "I need to see your head and both feet — move slightly further back.",
+        "Take one small step back so your whole body is in frame.",
+        "Shuffle back just a touch — I want to see head to toe.",
+        "Make sure your hands and feet are all visible.",
+        "Just a bit further back, please.",
+        "I'm missing a part of you. Step back just a little.",
+        "Can you step back a bit? I need the full view to guide you."
+      ],
+      framingOk: [
+        "Perfect, I've got you clearly.",
+        "That's it — great framing.",
+        "Nice, you're set up well.",
+        "Looks good. Stay right there.",
+        "Got it. Perfect distance.",
+        "That works. Let's move on."
+      ],
+      sidewaysCues: [
+        "Now rotate to a slight angle to one side. This pose works much better from a side profile — I can see your lifted knee and standing leg much more clearly.",
+        "You're facing me straight on. Turn sideways — at a slight angle — so I can track your knee lift properly.",
+        "For this balance, turn sideways to the camera. A slight angle is perfect.",
+        "Rotate to one side, at a slight angle. A side profile lets me track your standing leg and raised knee much better.",
+        "Turn at a slight angle to either side. I need that side profile to see you clearly.",
+        "Turn sideways, at a slight angle, so your chest isn't pointing directly at the camera."
+      ],
+      sidewaysOk: [
+        "That angle is perfect. Let's begin.",
+        "Great — that sideways position is exactly what I need. Starting now.",
+        "Nice angle. I can see everything clearly. Let's go.",
+        "Perfect orientation. Hold that.",
+        "That's the angle I need. We're ready."
+      ],
+      handsOnHipsCues: [
+        "Now place both hands on your hips. Keep your feet hip‑width apart. I'll check the position.",
+        "Put your hands firmly on your hips — it helps with stability.",
+        "Hands on hips, please. I want to make sure you're stable before we lift the leg.",
+        "Rest your hands on your hips. That's your starting base.",
+        "Let's set up with hands on hips. Keep your posture tall."
+      ],
+      handsOnHipsOk: [
+        "Perfect — hands on hips. Now we'll begin the balance sequence.",
+        "Great. Hands are stable on your hips. Let's start.",
+        "Exactly. Now keep your hands right there and we'll begin.",
+        "Good. Starting the pose now."
+      ],
+      standReady: [
+        "Stand with your feet hip-width apart, arms relaxed. We'll begin in a moment.",
+        "Start in a comfortable standing position. I'll guide you from here.",
+        "Good. Stand tall, arms by your sides. We'll build the balance step by step.",
+        "Take a breath and stand naturally. We'll start building the pose now."
+      ],
+      rightLeg: {
+        cue: [
+          "Start by finding a strong base on your right foot. Keep that leg straight and grounded.",
+          "Plant the right foot firmly and stand tall through that leg.",
+          "Root down through the right leg — imagine pushing the floor away.",
+          "Let's build a solid foundation. Right leg straight and strong first.",
+          "Shift your focus to the right leg. Make it straight and steady."
+        ],
+        correct: [
+          "Nice standing leg — that's solid.",
+          "Right leg looks strong. Good foundation.",
+          "Great base through the right side.",
+          "That's a firm stance.",
+          "Perfect foundation. Keep it steady."
+        ],
+        fix: [
+          "Straighten your right leg a little more.",
+          "Try to lock out the standing leg — keep it firm.",
+          "Push down through the right foot and lengthen that leg.",
+          "Your standing leg is bending. Straighten it out.",
+          "Stand taller through the right side.",
+          "Keep that right knee straight.",
+          "A bit straighter on the standing leg."
+        ],
+      },
+      kneeLift: {
+        cue: [
+          "Now shift your weight into the right foot and float the left knee up to hip height.",
+          "Balance on the right foot and slowly raise the left knee upward.",
+          "Keep the right side grounded and lift that left knee — aim for hip level.",
+          "Transfer your weight right and bring the left knee up with control.",
+          "Gently lift the left knee until it's parallel with your hip."
+        ],
+        correct: [
+          "That's the knee lift. Well done.",
+          "Left knee is up — great control.",
+          "Nice lift. Keep balancing through that right leg.",
+          "Good height on the knee.",
+          "Perfect lift. Hold it right there."
+        ],
+        fix: [
+          "Try to bring the left knee a little higher.",
+          "Lift the knee until it reaches hip height if you can.",
+          "Keep raising that left knee — you're nearly there.",
+          "The knee needs to come up a touch more.",
+          "A little higher with that left knee.",
+          "Bring the knee up. Think hip level.",
+          "Almost there. Just lift the knee a bit more.",
+          "Use your core to pull that knee up slightly higher."
+        ],
+        blocked: [
+          "Keep your left foot on the ground a little longer first.",
+          "Hold the standing leg before lifting the knee.",
+          "Wait for the foundation to set before lifting the knee."
+        ],
+      },
+      armsIntro: [
+        "Now open the arms out to the sides. Let them help your balance.",
+        "Lift both arms out wide — they don't need to be perfect, just open.",
+        "Raise the arms gently to shoulder height and feel the balance settle.",
+        "Spread your arms out wide like wings to steady yourself."
+      ],
+      arms: {
+        correct: [
+          "Arms are up. You've got the full shape.",
+          "Beautiful — that's the complete balance position.",
+          "Yes — arms wide, knee up. That's it.",
+          "Great wingspan. That's the pose.",
+          "Perfect balance shape."
+        ],
+        fix: [
+          "Lift the arms out a bit wider.",
+          "Open the arms to the sides — reach through the fingertips.",
+          "Bring the arms up closer to shoulder height.",
+          "Use the arms as a counterbalance — reach wide.",
+          "Arms need to be a little higher.",
+          "Extend your arms fully to the sides.",
+          "Don't let your arms drop. Keep them out.",
+          "Widen your wingspan a little."
+        ],
+      },
+      holdEnter: [
+        "Hold it there. Keep breathing. Five... four... three... two... one.",
+        "Stay in the balance. Five... four... three... two... one.",
+        "Nice — hold the shape. Five... four... three... two... one.",
+        "Find your center. Five... four... three... two... one.",
+        "Steady now. Five... four... three... two... one.",
+        "Keep it locked in. Five... four... three... two... one."
+      ],
+      holdBreath: [
+        "Take a slow breath in… and breathe out.",
+        "Stay relaxed through your breathing. In… and out.",
+        "Let your breath be steady and calm.",
+        "Don't hold your breath — breathe easy.",
+        "Keep the breath flowing."
+      ],
+      holdMotivation: [
+        "You're doing brilliantly. Stay with it.",
+        "Strong work. Keep the shape.",
+        "You've got this. Just breathe.",
+        "Excellent control — stay right there.",
+        "Stay calm and keep that knee lifted.",
+        "That balance is looking great.",
+        "Almost done. Hold steady.",
+        "Beautiful focus. Stay with it."
+      ],
+      holdCorrect: {
+        leg: [
+          "Straighten the right leg a little more.",
+          "Keep the standing leg firm and strong.",
+          "Don't let the right knee bend — stay tall.",
+          "Firm up that standing leg."
+        ],
+        knee: [
+          "Keep the left knee raised — don't let it drop.",
+          "Float that left knee back up.",
+          "The left leg wants to come down — keep lifting it.",
+          "Don't lose the knee height."
+        ],
+        arms: [
+          "Arms are drifting — bring them back out wide.",
+          "Keep the arms at shoulder height.",
+          "Reach through the arms again — stay wide.",
+          "Keep those arms extended."
+        ],
+      },
+      holdComplete: [
+        "Time's up — you can relax now. Well done.",
+        "And that's the hold. Release with control. Great work.",
+        "You've done it. Come out gently now.",
+        "Perfect. You can lower down now.",
+        "That's the finish line. Relax."
+      ],
+      exitCue: [
+        "Now come out slowly. Lower the arms first, then place the left foot down softly.",
+        "Begin the exit. Arms down first, then left foot to the floor with control.",
+        "Ease out of the pose. Let the arms float down, then return the left foot gently.",
+        "Come down with control. Arms first, then the foot."
+      ],
+      exitDone: [
+        "Nicely done. Beautiful control there.",
+        "Perfect exit. That was really well balanced.",
+        "Well finished. You came out with great control.",
+        "Excellent finish."
+      ],
+      relax: [
+        "Take a breath and shake it out if you need to.",
+        "Let everything soften now.",
+        "Relax and breathe easy.",
+        "Shake out the legs."
+      ],
+      poseComplete: [
+        "That was a really solid balance. You should feel good about that.",
+        "Excellent session. Your balance is getting stronger.",
+        "That's a great performance. Well done.",
+        "You held that with real focus and control.",
+        "Superb work. That balance looked confident.",
+        "Really impressive control today."
+      ],
+      scoreComment: [
+        "Keep showing up and it'll keep getting better.",
+        "Consistency like this makes a big difference.",
+        "Every session builds on the last. You're on the right track.",
+        "Your hard work is paying off."
+      ],
+    };
+
+    /* ═══════════════════════════════════════════════
+       STATE
+    ════════════════════════════════════════════════ */
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const video = document.getElementById('video');
+    const synth = window.speechSynthesis;
+    if (synth.onvoiceschanged !== undefined) synth.onvoiceschanged = () => synth.getVoices();
+    synth.getVoices();
+
+    let selectedVoice = null;
+    function getCoachVoice() {
+      const voices = synth.getVoices();
+      if (selectedVoice && voices.some(v => v.name === selectedVoice.name)) return selectedVoice;
+      const PRIO = [
+        v => v.name === 'Microsoft Mark - English (United States)',
+        v => v.name === 'Google UK English Male',
+        v => v.name === 'Google US English',
+        v => v.name === 'Microsoft David - English (United States)',
+        v => v.lang.startsWith('en') && !v.localService,
+        v => v.lang.startsWith('en'),
+      ];
+      selectedVoice = PRIO.reduce((f, t) => f || voices.find(t), null);
+      return selectedVoice;
+    }
+    function makeUtterance(text, opts = {}) {
+      const u = new SpeechSynthesisUtterance(text);
+      const v = getCoachVoice(); if (v) u.voice = v;
+      u.rate = opts.rate ?? 0.80; u.pitch = opts.pitch ?? 0.92; u.volume = 1;
+      return u;
+    }
+
+    let voiceEnabled = true, showGhost = true, focusMode = true;
+    let isSpeaking = false, completed = false;
+    let currentStep = 0;
+    let phase = 'framing';
+    let sessionStarted = false;
+    let framingConfirmed = false, framingIntroDone = false;
+    let sidewaysConfirmed = false, sidewaysIntroDone = false;
+    let handsConfirmed = false, handsIntroDone = false;
+    let lastFramingCueTime = 0, lastSidewaysCueTime = 0, lastHandsCueTime = 0, lastCueTime = 0;
+    let lastSpoken = '', lastAnnouncement = '';
+    let phaseStableFrames = 0, holdBreakFrames = 0;
+    let holdStartTime = null, holdAccumulatedMs = 0, holdLastTick = null, holdFormLostAt = null;
+    let holdCountdownActive = false, holdCountdownEndTime = null, holdCountdownNumber = 0;
+    let holdCueStage = 0, lastHoldCueTime = 0, lastHoldCorrectTime = 0;
+    let _sideConfirmCount = 0;
+
+    let legLocked = false, kneeLocked = false, armsLocked = false;
+    let showDebug = false;
+    let _smoothedWidthRatio = -1;
+
+    const cueQueues = new Map(), cueMemory = new Map();
+    function shuffleArr(a) {
+      a = a.slice();
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    }
+    function drawQ(key, pool) {
+      if (!cueQueues.has(key) || !cueQueues.get(key).length) {
+        const last = cueMemory.get(key);
+        let fresh = shuffleArr(pool);
+        if (fresh.length > 1 && fresh[0] === last) { const s = Math.floor(Math.random() * (fresh.length - 1)) + 1;[fresh[0], fresh[s]] = [fresh[s], fresh[0]]; }
+        cueQueues.set(key, fresh);
+      }
+      const q = cueQueues.get(key); const c = q.shift(); cueMemory.set(key, c); return c;
+    }
+    function resetQueues() { cueQueues.clear(); cueMemory.clear(); }
+
+    /* ═══════════════════════════════════════════════
+       SPEAK
+    ════════════════════════════════════════════════ */
+    function setWaves(on) { for (let i = 1; i <= 5; i++) { const w = document.getElementById('w' + i); if (on) w.classList.add('active'); else w.classList.remove('active'); } }
+    function setVS(t) { document.getElementById('voice-status').textContent = t; }
+
+    let speechFailsafe = null;
+    let currentUtterance = null;
+
+    function speak(text, opts = {}) {
+      const { force = false, minGap = 4200, interrupt = false } = opts;
+      if (!voiceEnabled || !text) return false;
+      const now = Date.now();
+      if (isSpeaking && !force && !interrupt) return false;
+      if (!force && now - lastCueTime < minGap) return false;
+      lastCueTime = now; lastSpoken = text;
+      if ((interrupt || force) && (synth.speaking || synth.pending)) synth.cancel();
+      
+      isSpeaking = true;
+      if (speechFailsafe) clearTimeout(speechFailsafe);
+      speechFailsafe = setTimeout(() => {
+        isSpeaking = false; setWaves(false); setVS('READY');
+      }, 10000);
+
+      const u = makeUtterance(text, opts);
+      currentUtterance = u;
+      u.onstart = () => { isSpeaking = true; setWaves(true); setVS('SPEAKING'); };
+      u.onend = () => { isSpeaking = false; setWaves(false); setVS('READY'); lastCueTime = Date.now(); if(speechFailsafe) clearTimeout(speechFailsafe); currentUtterance=null; };
+      u.onerror = () => { isSpeaking = false; setWaves(false); setVS('READY'); lastCueTime = Date.now(); if(speechFailsafe) clearTimeout(speechFailsafe); currentUtterance=null; };
+      
+      setTimeout(() => synth.speak(u), 50);
+      return true;
+    }
+    function speakPool(key, pool, opts = {}) { return speak(drawQ(key, pool), opts); }
+    function speakSeq(lines, gapMs, onDone, opts = {}) {
+      gapMs = gapMs || 260;
+      if (!voiceEnabled || !lines.length) { if (onDone) onDone(); return; }
+      let idx = 0;
+      function next() {
+        if (idx >= lines.length) { if (onDone) onDone(); return; }
+        const t = lines[idx++]; if (!t) { next(); return; }
+        lastCueTime = Date.now(); lastSpoken = t;
+        
+        isSpeaking = true;
+        if (speechFailsafe) clearTimeout(speechFailsafe);
+        speechFailsafe = setTimeout(() => { isSpeaking = false; setWaves(false); setVS('READY'); next(); }, 10000);
+        
+        const u = makeUtterance(t, opts);
+        currentUtterance = u;
+        u.onstart = () => { isSpeaking = true; setWaves(true); setVS('SPEAKING'); };
+        u.onend = () => { isSpeaking = false; setWaves(false); setVS('LISTENING'); lastCueTime = Date.now(); if(speechFailsafe) clearTimeout(speechFailsafe); currentUtterance=null; setTimeout(next, gapMs); };
+        u.onerror = () => { isSpeaking = false; setWaves(false); setVS('READY'); lastCueTime = Date.now(); if(speechFailsafe) clearTimeout(speechFailsafe); currentUtterance=null; setTimeout(next, gapMs); };
+        setTimeout(() => synth.speak(u), 50);
+      }
+      next();
+    }
+
+    /* ═══════════════════════════════════════════════
+       MATH HELPERS
+    ════════════════════════════════════════════════ */
+    function clamp(v, mn, mx) { return Math.max(mn, Math.min(mx, v)) }
+    function angle3(A, B, C) {
+      const ax = A.x - B.x, ay = A.y - B.y, cx = C.x - B.x, cy = C.y - B.y;
+      const dot = ax * cx + ay * cy, mag = Math.sqrt((ax * ax + ay * ay) * (cx * cx + cy * cy));
+      if (mag < 1e-6) return 0;
+      return Math.acos(Math.max(-1, Math.min(1, dot / mag))) * 180 / Math.PI;
+    }
+    function vis(lm, ...idx) { return idx.every(i => (lm[i]?.visibility ?? 0) > 0.40); }
+    function colorForBand(b) { return b >= 4 ? COL_GREEN : b >= 2 ? COL_AMBER : COL_RED; }
+
+    /* ═══════════════════════════════════════════════
+       VISIBILITY / FRAMING
+    ════════════════════════════════════════════════ */
+    function isFullBodyVisible(lm) {
+      if (!lm || lm.length < 29) return false;
+      
+      const faceVis = (lm[0]?.visibility ?? 0) > 0.6;
+      const wristsVis = (lm[15]?.visibility ?? 0) > 0.5 || (lm[16]?.visibility ?? 0) > 0.5;
+      const anklesVis = (lm[27]?.visibility ?? 0) > 0.7 || (lm[28]?.visibility ?? 0) > 0.7;
+      
+      const lAnkleInFrame = lm[27]?.y > 0.05 && lm[27]?.y < 0.95;
+      const rAnkleInFrame = lm[28]?.y > 0.05 && lm[28]?.y < 0.95;
+      const ankleInFrame = lAnkleInFrame || rAnkleInFrame;
+
+      return faceVis && wristsVis && anklesVis && ankleInFrame;
+    }
+
+    /* ═══════════════════════════════════════════════
+       SIDEWAYS ORIENTATION CHECK
+    ════════════════════════════════════════════════ */
+    function checkSideAngle(lm) {
+      if (!vis(lm, 11, 12, 23, 24)) {
+        _sideConfirmCount = 0;
+        return { ok: false, tooFrontal: true, tooSideways: false };
+      }
+
+      const shSpan = Math.abs(lm[11].x - lm[12].x);
+      const hipSpan = Math.abs(lm[23].x - lm[24].x);
+      const zDiff = Math.abs((lm[11].z ?? 0) - (lm[12].z ?? 0));
+
+      const shoulderMidY = (lm[11].y + lm[12].y) / 2;
+      const hipMidY = (lm[23].y + lm[24].y) / 2;
+      const torsoHeight = Math.abs(shoulderMidY - hipMidY) || 0.1;
+
+      const shoulderMidX = (lm[11].x + lm[12].x) / 2;
+      const hipMidX = (lm[23].x + lm[24].x) / 2;
+      const torsoAlign = Math.abs(shoulderMidX - hipMidX);
+
+      const shRatio = shSpan / torsoHeight;
+      const isNarrow = shRatio < 0.35;
+      const hasSideDepth = zDiff > 0.04;
+      const isAligned = torsoAlign < 0.15;
+
+      const isSide = isNarrow && hasSideDepth && isAligned;
+
+      if (isSide) {
+        _sideConfirmCount++;
+      } else {
+        _sideConfirmCount = 0;
+      }
+
+      return {
+        ok: _sideConfirmCount >= 4,
+        tooFrontal: !isSide && shRatio >= 0.35,
+        tooSideways: false,
+        shRatio: Math.round(shRatio * 100) / 100,
+        zDiff: Math.round(zDiff * 1000) / 1000,
+        align: Math.round(torsoAlign * 1000) / 1000,
+        confirmCount: _sideConfirmCount,
+      };
+    }
+
+    /* ═══════════════════════════════════════════════
+       HANDS ON HIPS DETECTION
+    ════════════════════════════════════════════════ */
+    function assessHandsOnHips(lm) {
+      if (!vis(lm, LM.L_HP, LM.R_HP, LM.L_WR, LM.R_WR)) return false;
+      const lHip = lm[LM.L_HP], rHip = lm[LM.R_HP];
+      const lWr = lm[LM.L_WR], rWr = lm[LM.R_WR];
+      const hipCenterX = (lHip.x + rHip.x) / 2;
+      const hipCenterY = (lHip.y + rHip.y) / 2;
+      const hipWidth = Math.abs(lHip.x - rHip.x);
+      const toleranceX = hipWidth * 0.5;
+      const toleranceY = 0.12;
+      const lClose = Math.abs(lWr.x - hipCenterX) < toleranceX && Math.abs(lWr.y - hipCenterY) < toleranceY;
+      const rClose = Math.abs(rWr.x - hipCenterX) < toleranceX && Math.abs(rWr.y - hipCenterY) < toleranceY;
+      return lClose && rClose;
+    }
+
+    /* ═══════════════════════════════════════════════
+       POSE ASSESSMENTS (mirrored: right leg straight, left knee lift)
+    ════════════════════════════════════════════════ */
+    function assessRightLeg(lm) {
+      if (!vis(lm, LM.R_HP, LM.R_KN, LM.R_AN)) return { score: 0, band: 0, isGreen: false };
+      const a = angle3(lm[LM.R_HP], lm[LM.R_KN], lm[LM.R_AN]);
+      let band = a >= 155 ? 4 : a >= 140 ? 3 : a >= 125 ? 2 : a >= 105 ? 1 : 0;
+      const score = clamp(Math.round(((a - 90) / 80) * 100), 0, 100);
+      return { score, band, isGreen: band === 4 };
+    }
+
+    function assessLeftKnee(lm) {
+      if ((lm[LM.L_KN]?.visibility ?? 0) < 0.35 || (lm[LM.L_HP]?.visibility ?? 0) < 0.35)
+        return { score: 0, band: 0, isGreen: false };
+
+      const diff = lm[LM.L_HP].y - lm[LM.L_KN].y;
+
+      const lAnVis = (lm[LM.L_AN]?.visibility ?? 0) > 0.30;
+      const rAnVis = (lm[LM.R_AN]?.visibility ?? 0) > 0.30;
+      const ankleCheck = (lAnVis && rAnVis)
+        ? (lm[LM.R_AN].y - lm[LM.L_AN].y) > 0.08
+        : diff > 0.00;
+
+      let band;
+      if (diff > -0.02 && ankleCheck) band = 4;
+      else if (diff > -0.08) band = 3;
+      else if (diff > -0.15) band = 2;
+      else band = 1;
+
+      const score = clamp(Math.round(50 + (diff + 0.02) * 400), 0, 100);
+      return { score, band, isGreen: band === 4 };
+    }
+
+    function assessArms(lm) {
+      const lVis = vis(lm, LM.L_SH, LM.L_EL);
+      const rVis = vis(lm, LM.R_SH, LM.R_EL);
+      if (!lVis && !rVis) return { score: 0, band: 0, isGreen: false };
+
+      let scores = [], bands = [];
+
+      if (lVis) {
+        const lSignedDiff = lm[LM.L_EL].y - lm[LM.L_SH].y;
+        if (lSignedDiff > 0.05) { scores.push(0); bands.push(0); }
+        else {
+          const lDiff = Math.abs(lSignedDiff);
+          const lReach = Math.sqrt(Math.pow(lm[LM.L_EL].x - lm[LM.L_SH].x, 2) + Math.pow(lm[LM.L_EL].z - lm[LM.L_SH].z, 2));
+          const lWVis = vis(lm, LM.L_WR);
+          const lWSignedDiff = lWVis ? lm[LM.L_WR].y - lm[LM.L_SH].y : lSignedDiff;
+          const lWDiff = Math.abs(lWSignedDiff);
+          const lWReach = lWVis ? Math.sqrt(Math.pow(lm[LM.L_WR].x - lm[LM.L_SH].x, 2) + Math.pow(lm[LM.L_WR].z - lm[LM.L_SH].z, 2)) : lReach;
+          const lUp = lDiff < 0.22 && lWDiff < 0.28;
+          const lOut = Math.max(lReach, lWReach) > 0.08;
+          scores.push(clamp(Math.round(100 - lDiff * 400 + lReach * 200), 0, 100));
+          bands.push(lUp && lOut ? 4 : lUp ? 3 : lDiff < 0.30 ? 2 : 1);
+        }
+      }
+
+      if (rVis) {
+        const rSignedDiff = lm[LM.R_EL].y - lm[LM.R_SH].y;
+        if (rSignedDiff > 0.05) { scores.push(0); bands.push(0); }
+        else {
+          const rDiff = Math.abs(rSignedDiff);
+          const rReach = Math.sqrt(Math.pow(lm[LM.R_EL].x - lm[LM.R_SH].x, 2) + Math.pow(lm[LM.R_EL].z - lm[LM.R_SH].z, 2));
+          const rWVis = vis(lm, LM.R_WR);
+          const rWSignedDiff = rWVis ? lm[LM.R_WR].y - lm[LM.R_SH].y : rSignedDiff;
+          const rWDiff = Math.abs(rWSignedDiff);
+          const rWReach = rWVis ? Math.sqrt(Math.pow(lm[LM.R_WR].x - lm[LM.R_SH].x, 2) + Math.pow(lm[LM.R_WR].z - lm[LM.R_SH].z, 2)) : rReach;
+          const rUp = rDiff < 0.22 && rWDiff < 0.28;
+          const rOut = Math.max(rReach, rWReach) > 0.08;
+          scores.push(clamp(Math.round(100 - rDiff * 400 + rReach * 200), 0, 100));
+          bands.push(rUp && rOut ? 4 : rUp ? 3 : rDiff < 0.30 ? 2 : 1);
+        }
+      }
+
+      const band = Math.round(bands.reduce((a, b) => a + b, 0) / bands.length);
+      const score = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+      return { score, band, isGreen: band >= 4 };
+    }
+
+    function assessTorso(lm) {
+      if (!vis(lm, LM.L_SH, LM.R_SH, LM.L_HP, LM.R_HP)) return { score: 0, band: 0 };
+      const shMid = (lm[LM.L_SH].x + lm[LM.R_SH].x) / 2;
+      const hpMid = (lm[LM.L_HP].x + lm[LM.R_HP].x) / 2;
+      const lean = Math.abs(shMid - hpMid);
+      const score = clamp(Math.round(100 - lean * 900), 0, 100);
+      const hipDiff = Math.abs(lm[LM.L_HP].y - lm[LM.R_HP].y);
+      const band = lean < 0.07 && hipDiff < 0.10 ? 4 : lean < 0.12 ? 3 : lean < 0.18 ? 2 : 1;
+      return { score, band, isGreen: band === 4 };
+    }
+
+    function assessArmsLowered(lm) {
+      if (!vis(lm, LM.L_SH, LM.R_SH, LM.L_EL, LM.R_EL)) return false;
+      return lm[LM.L_EL].y - lm[LM.L_SH].y > 0.12 && lm[LM.R_EL].y - lm[LM.R_SH].y > 0.12;
+    }
+    function assessLeftFootDown(lm) {
+      if (!vis(lm, LM.L_HP, LM.L_KN, LM.L_AN, LM.R_AN)) return false;
+      return lm[LM.L_KN].y > lm[LM.L_HP].y + 0.14 && Math.abs(lm[LM.L_AN].y - lm[LM.R_AN].y) < 0.09;
+    }
+
+    function computeScores(lm) {
+      const leg = assessRightLeg(lm).score;
+      const knee = assessLeftKnee(lm).score;
+      const arms = assessArms(lm).score;
+      const torso = assessTorso(lm).score;
+      const total = Math.round(leg * 0.30 + knee * 0.26 + arms * 0.24 + torso * 0.20);
+      return { leg, knee, arms, torso, total };
+    }
+
+    function auraColorFromState(legS, kneeS, armsS) {
+      if (completed) return COL_NEUTRAL_BLUE;
+      const allGreen = legS.isGreen && kneeS.isGreen && armsS.isGreen;
+      const noneGreen = !legS.isGreen && !kneeS.isGreen && !armsS.isGreen;
+      if (allGreen) return COL_GREEN;
+      if (noneGreen) return COL_RED;
+      return COL_AMBER;
+    }
+
+    /* ═══════════════════════════════════════════════
+       AURA
+    ════════════════════════════════════════════════ */
+    const maskCanvas = document.createElement('canvas'), maskCtx = maskCanvas.getContext('2d');
+    const glowCanvas = document.createElement('canvas'), glowCtx = glowCanvas.getContext('2d');
+
+    function drawBodyAura(results, color) {
+      if (!results.segmentationMask) return;
+      const CW = canvas.width, CH = canvas.height;
+      if (maskCanvas.width !== CW || maskCanvas.height !== CH) {
+        maskCanvas.width = CW; maskCanvas.height = CH;
+        glowCanvas.width = CW; glowCanvas.height = CH;
+      }
+      maskCtx.clearRect(0, 0, CW, CH);
+      maskCtx.save(); maskCtx.translate(CW, 0); maskCtx.scale(-1, 1);
+      maskCtx.drawImage(results.segmentationMask, 0, 0, CW, CH);
+      maskCtx.restore();
+      maskCtx.globalCompositeOperation = 'source-in';
+      maskCtx.fillStyle = color; maskCtx.fillRect(0, 0, CW, CH);
+      maskCtx.globalCompositeOperation = 'source-over';
+
+      glowCtx.clearRect(0, 0, CW, CH);
+      glowCtx.save();
+      glowCtx.globalAlpha = 0.5; glowCtx.filter = 'blur(70px)'; glowCtx.drawImage(maskCanvas, 0, 0);
+      glowCtx.globalAlpha = 0.65; glowCtx.filter = 'blur(38px)'; glowCtx.drawImage(maskCanvas, 0, 0);
+      glowCtx.globalAlpha = 0.85; glowCtx.filter = 'blur(16px)'; glowCtx.drawImage(maskCanvas, 0, 0);
+      glowCtx.filter = 'none'; glowCtx.restore();
+
+      glowCtx.save(); glowCtx.globalCompositeOperation = 'destination-out';
+      glowCtx.translate(CW, 0); glowCtx.scale(-1, 1);
+      glowCtx.drawImage(results.segmentationMask, 0, 0, CW, CH); glowCtx.restore();
+
+      ctx.save(); ctx.drawImage(glowCanvas, 0, 0); ctx.restore();
+    }
+
+    /* ═══════════════════════════════════════════════
+       SKELETON COLOR
+    ════════════════════════════════════════════════ */
+    function landmarkColor(idx, legS, kneeS, armsS, torsoS) {
+      if (completed) return COL_NEUTRAL_BLUE;
+      const isArm = [LM.L_SH, LM.R_SH, LM.L_EL, LM.R_EL, LM.L_WR, LM.R_WR].includes(idx);
+      const isLLeg = [LM.L_HP, LM.L_KN, LM.L_AN].includes(idx);
+      const isRLeg = [LM.R_HP, LM.R_KN, LM.R_AN].includes(idx);
+
+      if (!sessionStarted || completed) return COL_TORSO;
+
+      if (currentStep === 0) {
+        if (isRLeg) return colorForBand(legS.band);
+        return COL_TORSO;
+      }
+      if (currentStep === 1) {
+        if (isRLeg) return colorForBand(legS.band);
+        if (isLLeg) return colorForBand(kneeS.band);
+        return COL_TORSO;
+      }
+      if (currentStep >= 2) {
+        if (isRLeg) return colorForBand(legS.band);
+        if (isLLeg) return colorForBand(kneeS.band);
+        if (isArm) return colorForBand(armsS.band);
+        return colorForBand(torsoS.band);
+      }
+      return COL_TORSO;
+    }
+
+    function boneColor(ai, bi, legS, kneeS, armsS, torsoS) {
+      const rank = c => c === COL_GREEN ? 2 : c === COL_AMBER ? 1 : 0;
+      const ca = landmarkColor(ai, legS, kneeS, armsS, torsoS);
+      const cb = landmarkColor(bi, legS, kneeS, armsS, torsoS);
+      return rank(ca) <= rank(cb) ? ca : cb;
+    }
+
+    function drawSkeleton(lm, legS, kneeS, armsS, torsoS) {
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 7;
+      for (const [ai, bi] of PBONES) {
+        if ((lm[ai]?.visibility ?? 0) < 0.40 || (lm[bi]?.visibility ?? 0) < 0.40) continue;
+        const col = boneColor(ai, bi, legS, kneeS, armsS, torsoS);
+        const pa = lC(lm[ai]), pb = lC(lm[bi]);
+        ctx.strokeStyle = col; ctx.shadowBlur = 18; ctx.shadowColor = col;
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+      }
+      for (let i = 0; i < lm.length; i++) {
+        if ((lm[i]?.visibility ?? 0) < 0.40) continue;
+        const col = landmarkColor(i, legS, kneeS, armsS, torsoS);
+        const p = lC(lm[i]);
+        ctx.fillStyle = col; ctx.shadowBlur = 16; ctx.shadowColor = col;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI * 2); ctx.fill();
+      }
+      if ((lm[0]?.visibility ?? 0) >= 0.40) {
+        const p = lC(lm[0]);
+        const col = sessionStarted ? colorForBand(torsoS.band) : COL_TORSO;
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.shadowBlur = 14; ctx.shadowColor = col; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(p.x, p.y - 22, 24, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 0.15; ctx.beginPath(); ctx.arc(p.x, p.y - 22, 22, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+
+    /* ═══════════════════════════════════════════════
+       GHOST & COORDS
+    ════════════════════════════════════════════════ */
+    function gC(p) { return { x: (1 - p.x) * canvas.width, y: p.y * canvas.height }; }
+    function lC(p) { return { x: (1 - p.x) * canvas.width, y: p.y * canvas.height }; }
+
+    function drawGhost() {
+      if (!showGhost) return;
+      ctx.save();
+      const c = 'rgba(0,200,255,0.18)';
+      ctx.strokeStyle = c; ctx.fillStyle = 'rgba(0,220,255,0.22)'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.setLineDash([5, 8]);
+      for (const [a, b] of GBONES) { const pa = gC(G[a]), pb = gC(G[b]); ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke(); }
+      ctx.setLineDash([]);
+      for (const k of Object.keys(G)) { const p = gC(G[k]); ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); }
+      const n = gC(G.nose); ctx.beginPath(); ctx.arc(n.x, n.y - 18, 18, 0, Math.PI * 2); ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.restore();
+    }
+
+    /* ═══════════════════════════════════════════════
+       SCORE PANEL
+    ════════════════════════════════════════════════ */
+    function auraColor(s) { return s < 50 ? COL_RED : s < 80 ? COL_AMBER : COL_GREEN; }
+    function updateScorePanel(sc) {
+      if (!sc || completed) {
+        ['leg', 'knee', 'arms', 'torso'].forEach(k => { document.getElementById(`sc-${k}`).style.width = '0%'; document.getElementById(`sv-${k}`).textContent = '0'; });
+        document.getElementById('total-num').textContent = completed ? '✅' : '--';
+        return;
+      }
+      const col = auraColor(sc.total);
+      for (const [k, v] of [['leg', sc.leg], ['knee', sc.knee], ['arms', sc.arms], ['torso', sc.torso]]) {
+        const f = document.getElementById(`sc-${k}`); f.style.width = v + '%'; f.style.background = col;
+        const vl = document.getElementById(`sv-${k}`); vl.style.color = col; vl.textContent = v;
+      }
+      const tn = document.getElementById('total-num'); tn.textContent = sc.total; tn.style.color = col; tn.style.textShadow = `0 0 24px ${col}`;
+    }
+
+    /* ═══════════════════════════════════════════════
+       HOLD BAR
+    ════════════════════════════════════════════════ */
+    function updateHoldBar(pct) {
+      const f = document.getElementById('hold-fill');
+      f.style.width = clamp(pct, 0, 100) + '%';
+      f.style.background = pct > 70 ? COL_GREEN : pct > 35 ? COL_AMBER : COL_RED;
+    }
+    function updateHoldLabel() {
+      const lbl = document.getElementById('hold-label');
+      if (phase === 'hold' && holdCountdownActive) lbl.textContent = `Hold... ${holdCountdownNumber}`;
+      else if (phase === 'hold') lbl.textContent = 'Stay steady — breathe';
+      else lbl.textContent = 'Follow the coach';
+    }
+
+    /* ═══════════════════════════════════════════════
+       STEP CARD & BUBBLES
+    ════════════════════════════════════════════════ */
+    function buildBubbles() {
+      const bar = document.getElementById('steps-bar'); bar.innerHTML = '';
+      STEPS.forEach((s, i) => {
+        if (i > 0) { const c = document.createElement('div'); c.className = 'step-connector' + (i <= currentStep ? ' done' : ''); c.id = `conn-${i}`; bar.appendChild(c); }
+        const b = document.createElement('div');
+        b.className = 'step-bubble' + (i < currentStep ? ' done' : i === currentStep ? ' active' : '');
+        b.id = `bub-${i}`; b.textContent = i < currentStep ? '✓' : s.icon; bar.appendChild(b);
+      });
+    }
+    function updateBubbles() {
+      STEPS.forEach((s, i) => {
+        const b = document.getElementById(`bub-${i}`); if (!b) return;
+        b.className = 'step-bubble' + (i < currentStep ? ' done' : i === currentStep ? ' active' : '');
+        b.textContent = i < currentStep ? '✓' : s.icon;
+        if (i > 0) { const c = document.getElementById(`conn-${i}`); if (c) c.className = 'step-connector' + (i <= currentStep ? ' done' : ''); }
+      });
+    }
+    function updateStepCard(idx) {
+      const s = STEPS[idx];
+      document.getElementById('card-num').textContent = `Step ${idx + 1} of ${STEPS.length}`;
+      document.getElementById('card-icon').textContent = s.icon;
+      document.getElementById('card-title').textContent = s.title;
+      document.getElementById('card-desc').textContent = s.desc;
+      const f = MINI_FRAMES[Math.min(idx, MINI_FRAMES.length - 1)];
+      document.getElementById('pose-mini-figure').innerHTML = f.svg;
+      document.getElementById('pose-mini-label').innerHTML = f.label;
+      updateHoldBar(0);
+      updateHoldLabel();
+      updateBubbles();
+    }
+
+    /* ═══════════════════════════════════════════════
+       PHASE TRANSITIONS
+    ════════════════════════════════════════════════ */
+    function startSession() {
+      framingConfirmed = true; sidewaysConfirmed = true; handsConfirmed = true;
+      sessionStarted = true;
+      phaseStableFrames = 0; legLocked = false; kneeLocked = false; armsLocked = false;
+      resetQueues();
+      document.getElementById('framing-overlay').style.display = 'none';
+      document.getElementById('sideways-overlay').style.display = 'none';
+      document.getElementById('hands-overlay').style.display = 'none';
+      document.getElementById('step-card').style.display = 'block';
+      document.getElementById('complete-card').style.display = 'none';
+      phase = 'step0'; currentStep = 0;
+      updateStepCard(0); updateBubbles();
+      speakSeq(["Good. Stand firm on your right foot and keep that leg straight."], 300);
+    }
+
+    function advanceToKnee() {
+      legLocked = true;
+      phase = 'step1'; currentStep = 1;
+      phaseStableFrames = 0;
+      updateStepCard(1); updateBubbles();
+      speakSeq([drawQ('knee-cue', VOICE.kneeLift.cue)], 300);
+    }
+
+    function advanceToArms() {
+      kneeLocked = true;
+      phase = 'step2'; currentStep = 2;
+      phaseStableFrames = 0;
+      updateStepCard(2); updateBubbles();
+      speakSeq([drawQ('arms-intro', VOICE.armsIntro)], 300);
+    }
+
+    function advanceToHold() {
+      armsLocked = true;
+      phase = 'hold'; currentStep = 3;
+      phaseStableFrames = 0; holdBreakFrames = 0;
+      holdStartTime = Date.now(); holdAccumulatedMs = 0; holdLastTick = holdStartTime;
+      holdFormLostAt = null; holdCueStage = 0; lastHoldCueTime = holdStartTime;
+      holdCountdownActive = true; holdCountdownEndTime = holdStartTime + 5000; holdCountdownNumber = 5;
+      updateStepCard(3); updateBubbles(); updateHoldBar(0); updateHoldLabel();
+      speakSeq([drawQ('hold-enter', VOICE.holdEnter)], 280, null, { rate: 0.78 });
+    }
+
+    function breakHoldToPhase(part) {
+      holdStartTime = null; updateHoldBar(0);
+      if (part === 'leg') {
+        legLocked = false; kneeLocked = false; armsLocked = false;
+        phase = 'step0'; currentStep = 0; phaseStableFrames = 0;
+        updateStepCard(0); updateBubbles();
+        speakPool('leg-break', VOICE.rightLeg.fix, { force: true, minGap: 0 });
+      } else if (part === 'knee') {
+        kneeLocked = false; armsLocked = false;
+        phase = 'step1'; currentStep = 1; phaseStableFrames = 0;
+        updateStepCard(1); updateBubbles();
+        speakPool('knee-break', VOICE.kneeLift.fix, { force: true, minGap: 0 });
+      } else {
+        armsLocked = false;
+        phase = 'step2'; currentStep = 2; phaseStableFrames = 0;
+        updateStepCard(2); updateBubbles();
+        speakPool('arms-break', VOICE.arms.fix, { force: true, minGap: 0 });
+      }
+    }
+
+    function startExit() {
+      phase = 'exit'; currentStep = 4;
+      phaseStableFrames = 0;
+      updateStepCard(4); updateBubbles(); updateHoldBar(0);
+      speakPool('hold-complete', VOICE.holdComplete, { force: true, minGap: 0 });
+      setTimeout(() => {
+        if (phase !== 'exit') return;
+        if (!isSpeaking) speakPool('exit-cue', VOICE.exitCue, { force: true, minGap: 0 });
+        else { function waitExit() { if (phase !== 'exit') return; if (isSpeaking) { setTimeout(waitExit, 100); return; } speakPool('exit-cue', VOICE.exitCue, { force: true, minGap: 0 }); } setTimeout(waitExit, 200); }
+      }, 1800);
+    }
+
+    function finishSession() {
+      completed = true; phase = 'done';
+      document.getElementById('step-card').style.display = 'none';
+      document.getElementById('complete-card').style.display = 'block';
+      updateBubbles();
+      const relax = drawQ('relax', VOICE.relax);
+      const pos = drawQ('complete', VOICE.poseComplete);
+      function playFinish() {
+        if (isSpeaking) { setTimeout(playFinish, 100); return; }
+        speak(`${relax} ${pos}`, { force: true, minGap: 0 });
+      }
+      playFinish();
+    }
+
+    /* ═══════════════════════════════════════════════
+       HOLD PHASE CUES
+    ════════════════════════════════════════════════ */
+    function maybeHoldCue(progress) {
+      const now = Date.now(); if (isSpeaking || now - lastHoldCueTime < 5000) return;
+      const stages = [
+        { at: 0.30, key: 'hold-1', pool: VOICE.holdBreath },
+        { at: 0.65, key: 'hold-2', pool: VOICE.holdMotivation },
+      ];
+      if (holdCueStage >= stages.length) return;
+      const s = stages[holdCueStage]; if (progress < s.at) return;
+      lastHoldCueTime = now; holdCueStage++;
+      speakPool(s.key, s.pool, { force: true, minGap: 0 });
+    }
+
+    function maybeHoldCorrect(legS, kneeS, armsS) {
+      const now = Date.now(); if (now - lastHoldCorrectTime < 2600) return;
+      if (!legS.isGreen) { lastHoldCorrectTime = now; speakPool('hold-fix-leg', VOICE.holdCorrect.leg, { force: true, minGap: 0 }); return; }
+      if (!kneeS.isGreen) { lastHoldCorrectTime = now; speakPool('hold-fix-knee', VOICE.holdCorrect.knee, { force: true, minGap: 0 }); return; }
+      if (!armsS.isGreen) { lastHoldCorrectTime = now; speakPool('hold-fix-arms', VOICE.holdCorrect.arms, { force: true, minGap: 0 }); }
+    }
+
+    /* ═══════════════════════════════════════════════
+       MAIN FLOW
+    ════════════════════════════════════════════════ */
+    function handleFraming(lm) {
+      const now = Date.now();
+      if (!framingIntroDone) return;
+      if (isFullBodyVisible(lm)) {
+        if (!framingConfirmed) {
+          framingConfirmed = true;
+          speakPool('framing-ok', VOICE.framingOk, { force: true, minGap: 0 });
+          document.getElementById('framing-overlay').style.display = 'none';
+          document.getElementById('sideways-overlay').style.display = 'block';
+          phase = 'sideways'; sidewaysIntroDone = false;
+          setTimeout(() => {
+            sidewaysIntroDone = true;
+            if (!isSpeaking) speakPool('sideways-cue', VOICE.sidewaysCues, { force: true, minGap: 0 });
+            else { function waitSide() { if (isSpeaking) { setTimeout(waitSide, 100); return; } speakPool('sideways-cue', VOICE.sidewaysCues, { force: true, minGap: 0 }); } setTimeout(waitSide, 200); }
+          }, 600);
+        }
+      } else {
+        framingConfirmed = false;
+        if (!isSpeaking && now - lastFramingCueTime > 4200) {
+          lastFramingCueTime = now;
+          speakPool('framing-cue', VOICE.framingCues, { force: true, minGap: 0 });
+        }
+      }
+    }
+
+    function handleSideways(lm) {
+      const now = Date.now();
+      if (!sidewaysIntroDone) return;
+      if (!isFullBodyVisible(lm)) return;
+
+      const side = checkSideAngle(lm);
+
+      if (showDebug) {
+        const dp = document.getElementById('debug-panel');
+        const zone = side.tooFrontal ? '❌ TOO FRONTAL' : side.tooSideways ? '❌ TOO SIDEWAYS' : '✅ IN WINDOW';
+        dp.innerHTML = `shRatio: ${side.shRatio} | zDiff: ${side.zDiff} | align: ${side.align} | ${side.confirmCount}/4 | ${zone}`;
+      }
+
+      if (side.ok) {
+        if (!sidewaysConfirmed) {
+          sidewaysConfirmed = true;
+          speakPool('sideways-ok', VOICE.sidewaysOk, { force: true, minGap: 0 });
+          // Move to hands-on-hips phase
+          setTimeout(() => {
+            function w() { if (isSpeaking) { setTimeout(w, 80); return; }
+              document.getElementById('sideways-overlay').style.display = 'none';
+              document.getElementById('hands-overlay').style.display = 'block';
+              phase = 'hands';
+              handsIntroDone = false;
+              setTimeout(() => {
+                handsIntroDone = true;
+                speakPool('hands-cue', VOICE.handsOnHipsCues, { force: true, minGap: 0 });
+              }, 500);
+            }
+            w();
+          }, 400);
+        }
+      } else {
+        sidewaysConfirmed = false;
+        if (side.tooFrontal) {
+          document.getElementById('sideways-desc').textContent =
+            "Rotate at a slight angle to one side — turn until I can see your full profile.";
+        } else if (side.tooSideways) {
+          document.getElementById('sideways-desc').textContent =
+            "A little too far — open up slightly toward the camera. A slight angle is ideal.";
+        }
+        if (!isSpeaking && now - lastSidewaysCueTime > 6000) {
+          lastSidewaysCueTime = now;
+          speakPool('sideways-remind', VOICE.sidewaysCues, { force: true, minGap: 0 });
+        }
+      }
+    }
+
+    function handleHandsOnHips(lm) {
+      const now = Date.now();
+      if (!handsIntroDone) return;
+      const handsOk = assessHandsOnHips(lm);
+      if (handsOk) {
+        if (!handsConfirmed) {
+          handsConfirmed = true;
+          speakPool('hands-ok', VOICE.handsOnHipsOk, { force: true, minGap: 0 });
+          setTimeout(() => startSession(), 500);
+        }
+      } else {
+        handsConfirmed = false;
+        if (!isSpeaking && now - lastHandsCueTime > 5000) {
+          lastHandsCueTime = now;
+          speakPool('hands-remind', VOICE.handsOnHipsCues, { force: true, minGap: 0 });
+        }
+      }
+    }
+
+    function handlePoseFlow(lm, legS, kneeS, armsS, torsoS) {
+      if (!sessionStarted || completed) return;
+
+      if (phase === 'step0') {
+        if (legS.isGreen) {
+          phaseStableFrames++;
+          if (phaseStableFrames > PHASE_GATE_FRAMES) advanceToKnee();
+        } else {
+          phaseStableFrames = 0;
+          speakPool('leg-fix', VOICE.rightLeg.fix, { minGap: 7000 });
+        }
+        updateHoldBar(clamp(phaseStableFrames / PHASE_GATE_FRAMES * 100, 0, 100));
+        return;
+      }
+
+      if (phase === 'step1') {
+        if (kneeS.isGreen) {
+          phaseStableFrames++;
+          if (phaseStableFrames > PHASE_GATE_FRAMES) advanceToArms();
+        } else {
+          phaseStableFrames = 0;
+          speakPool('knee-fix', VOICE.kneeLift.fix, { minGap: 7000 });
+        }
+        updateHoldBar(clamp(phaseStableFrames / PHASE_GATE_FRAMES * 100, 0, 100));
+        return;
+      }
+
+      if (phase === 'step2') {
+        if (armsS.isGreen) {
+          phaseStableFrames++;
+          if (phaseStableFrames > PHASE_GATE_FRAMES) advanceToHold();
+        } else {
+          phaseStableFrames = 0;
+          speakPool('arms-fix', VOICE.arms.fix, { minGap: 7000 });
+        }
+        updateHoldBar(clamp(phaseStableFrames / PHASE_GATE_FRAMES * 100, 0, 100));
+        return;
+      }
+
+      if (phase === 'hold') {
+        const now = Date.now();
+        const formGood = kneeS.isGreen && armsS.isGreen;
+
+        if (holdCountdownActive && holdCountdownEndTime) {
+          const rem = Math.ceil((holdCountdownEndTime - now) / 1000);
+          if (rem > 0) { holdCountdownNumber = rem; }
+          else { holdCountdownActive = false; holdCountdownEndTime = null; holdCountdownNumber = 0; }
+          updateHoldLabel();
+        }
+
+        if (!formGood) {
+          holdLastTick = null;
+          if (!holdFormLostAt) holdFormLostAt = now;
+          updateHoldBar(holdAccumulatedMs / HOLD_DURATION_MS * 100);
+          maybeHoldCorrect(legS, kneeS, armsS);
+          if (now - holdFormLostAt > HOLD_FORM_GRACE_MS) {
+            holdFormLostAt = null;
+            if (!kneeS.isGreen) breakHoldToPhase('knee');
+            else breakHoldToPhase('arms');
+          }
+          return;
+        }
+        holdFormLostAt = null;
+        if (!holdLastTick) holdLastTick = now;
+        holdAccumulatedMs += now - holdLastTick; holdLastTick = now;
+        const prog = clamp(holdAccumulatedMs / HOLD_DURATION_MS, 0, 1);
+        updateHoldBar(prog * 100);
+        maybeHoldCue(prog);
+        if (!holdCountdownActive) updateHoldLabel();
+        if (prog >= 1 && !isSpeaking) startExit();
+        return;
+      }
+
+      if (phase === 'exit') {
+        updateHoldBar(0);
+        const armsDown = assessArmsLowered(lm);
+        const leftDown = assessLeftFootDown(lm);
+        if (armsDown && leftDown) {
+          phaseStableFrames++;
+          if (phaseStableFrames > EXIT_GATE_FRAMES) finishSession();
+        } else {
+          phaseStableFrames = 0;
+          if (!armsDown) speakPool('exit-arms-remind', [
+            'Lower the arms first, then bring the foot down.',
+            'Arms down first, then the foot.',
+            'Gently lower the arms, then step down.',
+          ], { minGap: 7000 });
+          else speakPool('exit-foot-remind', [
+            'Now softly place the left foot back down.',
+            'Left foot down gently to finish.',
+          ], { minGap: 7000 });
+        }
+        return;
+      }
+    }
+
+    /* ═══════════════════════════════════════════════
+       CANVAS & MAIN RENDER LOOP (MANUAL CAMERA)
+    ════════════════════════════════════════════════ */
+    function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    resize(); window.addEventListener('resize', resize);
+
+    // MediaPipe Pose instance
+    const pose = new Pose({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${f}` });
+    pose.setOptions({
+      modelComplexity: 1, smoothLandmarks: true, enableSegmentation: true, smoothSegmentation: true,
+      minDetectionConfidence: 0.5, minTrackingConfidence: 0.5
+    });
+
+    let cameraActive = false;
+
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = stream;
+        await video.play();
+        cameraActive = true;
+        document.getElementById('load-msg').textContent = 'Ready!';
+        setTimeout(() => {
+          const ov = document.getElementById('loading'); ov.style.opacity = '0';
+          setTimeout(() => { ov.style.display = 'none'; }, 650);
+          framingIntroDone = false;
+          speakPool('greeting', VOICE.greetings, { force: true, minGap: 0 });
+          lastFramingCueTime = Date.now() + 2200;
+          setTimeout(() => { framingIntroDone = true; }, 1400);
+        }, 700);
+
+        // Start detection loop
+        function detectFrame() {
+          if (!cameraActive) return;
+          if (video.readyState === video.HAVE_ENOUGH_DATA) {
+            pose.send({ image: video }).catch(e => console.warn("Pose send error", e));
+          }
+          requestAnimationFrame(detectFrame);
+        }
+        detectFrame();
+      } catch (err) {
+        console.error(err);
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('error-box').style.display = 'flex';
+        document.getElementById('err-msg').textContent = 'Camera error: ' + (err.message || 'Permission denied.');
+      }
+    }
+
+    // Pose callback
+    function onResults(results) {
+      const CW = canvas.width, CH = canvas.height;
+      ctx.clearRect(0, 0, CW, CH);
+      ctx.save(); ctx.translate(CW, 0); ctx.scale(-1, 1);
+      ctx.globalAlpha = focusMode ? 0.22 : 0.80;
+      ctx.drawImage(results.image, 0, 0, CW, CH); ctx.restore();
+      if (focusMode) { ctx.fillStyle = 'rgba(3,13,24,0.35)'; ctx.fillRect(0, 0, CW, CH); }
+      drawGhost();
+
+      const noPose = document.getElementById('no-pose');
+      if (!results.poseLandmarks?.length) {
+        noPose.style.opacity = '1'; updateScorePanel(null); updateHoldBar(0);
+        if (phase === 'hold') { holdLastTick = null; }
+        return;
+      }
+      noPose.style.opacity = '0';
+
+      const lm = results.poseLandmarks;
+      const legS = assessRightLeg(lm);
+      const kneeS = assessLeftKnee(lm);
+      const armsS = assessArms(lm);
+      const torsoS = assessTorso(lm);
+      const sc = computeScores(lm);
+
+      drawBodyAura(results, auraColorFromState(legS, kneeS, armsS));
+      drawSkeleton(lm, legS, kneeS, armsS, torsoS);
+      updateScorePanel(sc);
+
+      if (!sessionStarted) {
+        if (phase === 'framing') { handleFraming(lm); return; }
+        if (phase === 'sideways') { handleSideways(lm); return; }
+        if (phase === 'hands') { handleHandsOnHips(lm); return; }
+        return;
+      }
+      handlePoseFlow(lm, legS, kneeS, armsS, torsoS);
+    }
+
+    pose.onResults(onResults);
+
+    /* ═══════════════════════════════════════════════
+       CONTROLS
+    ════════════════════════════════════════════════ */
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      const b = document.getElementById('btn-voice');
+      if (voiceEnabled) { b.textContent = '🔊 Voice On'; b.classList.remove('muted'); setVS('READY'); }
+      else { synth.cancel(); b.textContent = '🔇 Voice Off'; b.classList.add('muted'); setWaves(false); setVS('MUTED'); }
+    }
+    function repeatVoice() {
+      const msgs = {
+        step0: "Find your balance on the right foot. Stand tall and keep that leg straight.",
+        step1: "Shift weight to the right foot and lift the left knee up to hip level.",
+        step2: "Both arms out wide — let them steady your balance.",
+        hold: "Hold the shape and keep breathing steadily.",
+        exit: "Lower the arms first, then softly place the left foot back down.",
+      };
+      speak(msgs[phase] || lastAnnouncement, { force: true, interrupt: true });
+    }
+    function toggleDebug() {
+      showDebug = !showDebug;
+      const dp = document.getElementById('debug-panel');
+      dp.style.display = showDebug ? 'block' : 'none';
+      document.getElementById('btn-debug').classList.toggle('muted', !showDebug);
+    }
+    function resetSteps() {
+      synth.cancel(); isSpeaking = false; completed = false;
+      currentStep = 0; phase = 'framing'; sessionStarted = false;
+      framingConfirmed = false; framingIntroDone = false;
+      sidewaysConfirmed = false; sidewaysIntroDone = false;
+      handsConfirmed = false; handsIntroDone = false;
+      lastFramingCueTime = 0; lastSidewaysCueTime = 0; lastHandsCueTime = 0; lastCueTime = 0;
+      lastSpoken = ''; lastAnnouncement = ''; phaseStableFrames = 0;
+      holdBreakFrames = 0; holdStartTime = null; holdAccumulatedMs = 0;
+      holdLastTick = null; holdFormLostAt = null;
+      holdCountdownActive = false; holdCountdownEndTime = null; holdCountdownNumber = 0;
+      holdCueStage = 0; legLocked = false; kneeLocked = false; armsLocked = false;
+      _sideConfirmCount = 0; _smoothedWidthRatio = -1;
+      resetQueues();
+      document.getElementById('complete-card').style.display = 'none';
+      document.getElementById('step-card').style.display = 'none';
+      document.getElementById('framing-overlay').style.display = 'block';
+      document.getElementById('sideways-overlay').style.display = 'none';
+      document.getElementById('hands-overlay').style.display = 'none';
+      document.getElementById('hold-fill').style.width = '0%';
+      document.getElementById('sideways-desc').textContent = "You're facing the camera directly. Turn at a slight angle so your right standing leg and left knee are easy to see from the side.";
+      buildBubbles(); updateStepCard(0); setVS(voiceEnabled ? 'READY' : 'MUTED');
+      speakPool('greeting', VOICE.greetings, { force: true, minGap: 0 });
+      lastFramingCueTime = Date.now() + 1800;
+    }
+    function toggleGhost() { showGhost = !showGhost; document.getElementById('btn-ghost').classList.toggle('muted', !showGhost); }
+    function toggleFocus() { focusMode = !focusMode; document.getElementById('btn-focus').classList.toggle('muted', !focusMode); }
+
+    /* ═══════════════════════════════════════════════
+       INIT
+    ════════════════════════════════════════════════ */
+    buildBubbles();
+    updateStepCard(0);
+    document.getElementById('step-card').style.display = 'none';
+    document.getElementById('btn-ghost').classList.remove('muted');
+    document.getElementById('debug-panel').style.display = 'none';
+    document.getElementById('btn-debug').classList.add('muted');
+
+    // Start camera manually
+    startCamera();
+  </script>
+</body>
+
+</html>
